@@ -1,0 +1,66 @@
+name: SMC 3-Mode Telegram Signal Alerts
+
+on:
+  schedule:
+    # Runs every 5 minutes 24/7 (even when your PC/app is closed)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      send_heartbeat:
+        description: 'Send Telegram status message even if 0 new signals are found'
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: 'Test scan without sending Telegram messages'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: smc-telegram-scanner
+  cancel-in-progress: false
+
+jobs:
+  scan-and-notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('package.json') }}
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Restore & save sent signals cache (deduplication)
+        uses: actions/cache@v4
+        with:
+          path: sent_signals.json
+          key: sent-signals-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            sent-signals-
+
+      - name: Run 300-Coin 3-Mode Scanner & Send Telegram Alerts
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COIN_LIMIT: '300'
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+          SEND_HEARTBEAT: ${{ github.event_name == 'workflow_dispatch' && inputs.send_heartbeat == true }}
+        run: node bot_scanner.mjs
