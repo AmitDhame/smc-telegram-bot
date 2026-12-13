@@ -1,0 +1,13 @@
+{
+  "name": "smc-orderflow-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "24/7 GitHub Actions Telegram signal alerts for Normal SMC, Order Flow, and Guardeer Kairi modes across Top 300 Binance coins",
+  "scripts": {
+    "scan": "node bot_scanner.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
