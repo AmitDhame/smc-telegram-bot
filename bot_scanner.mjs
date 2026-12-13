@@ -160,7 +160,7 @@ async function main() {
       return await window.__runSmcTelegramScan(cfg);
     }, {
       coinLimit: COIN_LIMIT,
-      normalTfs: ['1h', '4h', '1d'],
+      normalTfs: ['4h'],
       ofmExecTf: '1h',
       ofmTargetRr: 1.10,
       kairiExecTf: '15m',
@@ -195,7 +195,7 @@ async function main() {
       const hb = [
         `✅ <b>SMC 3-Mode Scanner Active</b>`,
         `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins in <b>${meta.durationSec}s</b>`,
-        `• Normal (Adv OB | Tier B | 0.50 MT | L9 Bias | 1H/4H/1D): <b>${meta.normalCount} active</b> (0 new)`,
+        `• Normal (Adv OB | Tier B | 0.50 MT | L9 Bias | 4H Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
         `• Order Flow (FORMULA AAD | 1H | A++): <b>${meta.ofmCount} active</b> (0 new)`,
         `• Kairi (All Setups | 15m): <b>${meta.kairiCount} active</b> (0 new)`,
         `🕒 ${escTg(formatIstTime(Date.now()))}`

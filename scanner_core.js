@@ -4,7 +4,7 @@
  */
 window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
   const coinLimit = Math.max(5, Math.min(300, Number(cfg.coinLimit) || 300));
-  const normalTfs = Array.isArray(cfg.normalTfs) && cfg.normalTfs.length ? cfg.normalTfs : ['1h', '4h', '1d'];
+  const normalTfs = Array.isArray(cfg.normalTfs) && cfg.normalTfs.length ? cfg.normalTfs : ['4h'];
   const ofmExecTf = cfg.ofmExecTf || '1h';
   const ofmTargetRr = Number(cfg.ofmTargetRr) || 1.10;
   const kairiExecTf = cfg.kairiExecTf || '15m';
@@ -72,7 +72,7 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
     kairiCount: 0
   };
 
-  const tfLimits = { '15m': 260, '1h': 1000, '4h': 200, '1d': 150 };
+  const tfLimits = { '15m': 260, '1h': 1000, '4h': 100, '1d': 150 };
   const tfsToFetch = Array.from(new Set([...normalTfs, ofmExecTf, kairiExecTf, '1h']));
 
   await runPool(coins, concurrency, async (coin) => {
@@ -99,69 +99,65 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
       }));
 
       // -----------------------------------------------------------------------
-      // 1. NORMAL MODE: Adv Order Block | Tier B Only | 0.50 MT | L9 Bias | Confirmed t+1
+      // 1. NORMAL MODE (4H): Exact Backtest Next-Bar Open (t+1) Parity
+      //    Adv Order Block | Tier B Only (3/6) | = 0.50 MT | L9 Actual Bias Aligned
       // -----------------------------------------------------------------------
       for (const tf of normalTfs) {
-        const candles = coin.tfCandles[tf];
-        if (!candles || candles.length < 32) continue;
-        coin.tfPatterns[tf] = analyzeAllPatterns(candles, tf);
-      }
-      refineCoinPatternsCrossTF(coin);
-
-      for (const tf of normalTfs) {
-        const candles = coin.tfCandles[tf];
-        const pats = coin.tfPatterns[tf] || [];
-        if (!candles || !pats.length) continue;
+        const rawCandles = coin.tfCandles[tf];
+        if (!rawCandles || rawCandles.length < 33) continue;
         const btcAnchor = getTimingBtcAnchorTf('normal', tf);
-        marketTimingState.normal.btcPack = btcPacks[btcAnchor] || btcPacks['1h'];
-        marketTimingState.normal.btcTf = btcAnchor;
+        const btcPack = btcPacks[btcAnchor] || btcPacks['1h'];
+        // Pad final element so backtestCoinTimeframe's internal slice(0, -1) walks right up to the latest closed candle (n - 2 -> entry at n - 1 Open)
+        const paddedCandles = [...rawCandles, rawCandles[rawCandles.length - 1]];
+        const btTrades = backtestCoinTimeframe(coin, tf, paddedCandles, 'next_open', btcPack);
+        const minFreshSigIdx = Math.max(26, rawCandles.length - 3);
 
-        for (const p of pats) {
-          if (p.cat !== 'adv_ob') continue;
-          if (p.tier !== 'B') continue;
-          if (!(p.criteria && p.criteria.mt50)) continue;
-          if (!p.biasAligned) continue;
-          if (!(p.liveExec && p.liveExec.isConfirmedT1)) continue;
+        for (const tr of btTrades) {
+          if (tr.cat !== 'adv_ob') continue;
+          if (tr.tier !== 'B') continue;
+          if (!(tr.criteria && tr.criteria.mt50)) continue;
+          if (!tr.biasAligned) continue;
+          if (tr.outcome !== 'OPEN') continue;
+          if (tr.signalIdx < minFreshSigIdx) continue;
 
-          ensurePatternTimingGate(coin, p);
-          const zStart = (p.zone && candles[p.zone.startIdx]) ? candles[p.zone.startIdx].t : (p.zone ? p.zone.startIdx : 0);
-          const tapT = (p.tapIdx !== undefined && candles[p.tapIdx]) ? candles[p.tapIdx].t : (candles[candles.length - 2] ? candles[candles.length - 2].t : 0);
-          const mtPrice = p.zone ? p.zone.mt : p.plan.entry;
-          const uid = `NORMAL|${coin.symbol}|${tf}|adv_ob|${p.dir}|${zStart}|${tapT}`;
+          const mtPrice = (tr.pattern && tr.pattern.zone) ? tr.pattern.zone.mt : tr.entryPrice;
+          const uid = `NORMAL|${coin.symbol}|${tf}|adv_ob|${tr.dir}|${tr.signalTime}`;
+          const barsAgo = (rawCandles.length - 2) - tr.signalIdx;
 
           signals.push({
             uid,
             mode: 'NORMAL',
-            modeLabel: '⚡ Normal SMC Mode',
+            modeLabel: '⚡ Normal SMC Mode (Backtest t+1)',
             symbol: coin.symbol,
             base: coin.base,
             rank: coin.rank,
             tf,
-            dir: p.dir,
-            setup: `Adv Order Block • ${p.tierMeta ? p.tierMeta.badge : '⚡ TIER B'} (${p.criteriaCount}/6)`,
-            entry: p.plan.entry,
-            entryFmt: formatPrice(p.plan.entry),
+            dir: tr.dir,
+            setup: `Adv Order Block • ${tr.tierMeta ? tr.tierMeta.badge : '⚡ TIER B'} (${tr.criteriaCount}/6)`,
+            entry: tr.entryPrice,
+            entryFmt: formatPrice(tr.entryPrice),
             mt: mtPrice,
             mtFmt: formatPrice(mtPrice),
-            sl: p.plan.sl,
-            slFmt: formatPrice(p.plan.sl),
-            tp: p.plan.tp,
-            tpFmt: formatPrice(p.plan.tp),
-            rr: Number((p.liveExec.liveRR || p.plan.rr || 0).toFixed(2)),
-            score: p.score,
-            grade: p.grade,
-            timingLabel: p.timingGate ? p.timingGate.shortLabel : 'All',
+            sl: tr.sl,
+            slFmt: formatPrice(tr.sl),
+            tp: tr.tp,
+            tpFmt: formatPrice(tr.tp),
+            rr: Number((tr.actualRR || 0).toFixed(2)),
+            score: tr.score,
+            grade: tr.grade,
+            timingLabel: tr.timingGate ? tr.timingGate.shortLabel : 'All',
             badges: [
               'Adv OB',
               'Tier B (3/6)',
               '═ 0.50 MT ✓',
               '🧭 L9 Bias ✓',
-              p.l11Aligned ? '🏛️ L11 Aligned' : null,
-              p.hasFvg ? 'FVG Overlap' : null,
-              p.hasL4Refined ? '🔬 L4 Refined' : null
+              'Next-Bar Open (t+1)',
+              tr.l11Aligned ? '🏛️ L11 Aligned' : null,
+              tr.hasFvg ? 'FVG Overlap' : null,
+              barsAgo <= 0 ? 'Closed Just Now' : `${barsAgo} bar ago`
             ].filter(Boolean),
-            note: p.liveExec.sub || p.summary || '',
-            signalTime: tapT || Date.now()
+            note: (tr.pattern && tr.pattern.summary) ? tr.pattern.summary : '',
+            signalTime: tr.entryTime || tr.signalTime || Date.now()
           });
           stats.normalCount++;
         }
