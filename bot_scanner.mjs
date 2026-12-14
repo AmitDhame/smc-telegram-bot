@@ -1,8 +1,12 @@
 import http from 'node:http';
+import https from 'node:https';
+import dns from 'node:dns';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+
+dns.setDefaultResultOrder('ipv4first');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -77,29 +81,70 @@ async function saveState(filePath, stateObj) {
   await fs.writeFile(filePath, JSON.stringify(stateObj, null, 2), 'utf8');
 }
 
+function postJsonIpv4(urlStr, payload, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(payload);
+    const req = https.request(
+      urlStr,
+      {
+        method: 'POST',
+        family: 4,
+        timeout: timeoutMs,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body)
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let data = {};
+          try { data = JSON.parse(raw); } catch {}
+          resolve({ status: res.statusCode || 0, ok: res.statusCode >= 200 && res.statusCode < 300, data, raw });
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error(`Request timed out after ${timeoutMs}ms`)));
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
 async function sendTelegramMessage(htmlText) {
   const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      const res = await postJsonIpv4(url, {
         chat_id: CHAT_ID,
         text: htmlText,
         parse_mode: 'HTML',
         disable_web_page_preview: true
-      })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.ok) return data;
-    if (res.status === 429 && data.parameters && data.parameters.retry_after) {
-      const waitMs = (Number(data.parameters.retry_after) + 1) * 1000;
-      await new Promise(r => setTimeout(r, waitMs));
-      continue;
+      }, 15000);
+      if (res.ok && res.data && res.data.ok) return res.data;
+      if (res.status === 429 && res.data && res.data.parameters && res.data.parameters.retry_after) {
+        const waitMs = (Number(res.data.parameters.retry_after) + 1) * 1000;
+        await new Promise(r => setTimeout(r, waitMs));
+        continue;
+      }
+      lastErr = new Error(`Telegram API error (${res.status}): ${(res.data && res.data.description) || res.raw || 'Unknown'}`);
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+        throw lastErr;
+      }
+    } catch (err) {
+      lastErr = err;
+      if (err && err.message && err.message.startsWith('Telegram API error (4')) {
+        throw err;
+      }
     }
-    throw new Error(`Telegram API error (${res.status}): ${data.description || JSON.stringify(data)}`);
+    const backoffMs = Math.min(12000, attempt * 2000);
+    console.warn(`[Telegram retry ${attempt}/5] ${lastErr ? lastErr.message : 'Network error'} — waiting ${backoffMs}ms`);
+    await new Promise(r => setTimeout(r, backoffMs));
   }
-  throw new Error('Telegram sendMessage failed after 3 attempts');
+  throw lastErr || new Error('Telegram sendMessage failed after 5 attempts');
 }
 
 async function startLocalServer() {
@@ -183,28 +228,40 @@ async function main() {
     }
 
     let sentCount = 0;
-    for (const s of newSignals) {
-      const msg = formatSignalMessage(s);
-      await sendTelegramMessage(msg);
-      sentState[s.uid] = Date.now();
-      sentCount++;
-      await new Promise(r => setTimeout(r, 380));
+    let sendFailed = 0;
+    try {
+      for (const s of newSignals) {
+        try {
+          const msg = formatSignalMessage(s);
+          await sendTelegramMessage(msg);
+          sentState[s.uid] = Date.now();
+          sentCount++;
+          await new Promise(r => setTimeout(r, 380));
+        } catch (err) {
+          sendFailed++;
+          console.error(`[Send Failed] ${s.uid}:`, err && err.message ? err.message : err);
+        }
+      }
+
+      if (newSignals.length === 0 && SEND_HEARTBEAT) {
+        const hb = [
+          `✅ <b>SMC 3-Mode Scanner Active</b>`,
+          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins in <b>${meta.durationSec}s</b>`,
+          `• Normal (Adv OB | Tier B | 0.50 MT | L9 Bias | 4H Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
+          `• Order Flow (FORMULA AAD | 1H | A++): <b>${meta.ofmCount} active</b> (0 new)`,
+          `• Kairi (All Setups | 15m): <b>${meta.kairiCount} active</b> (0 new)`,
+          `🕒 ${escTg(formatIstTime(Date.now()))}`
+        ].join('\n');
+        await sendTelegramMessage(hb);
+      }
+    } finally {
+      await saveState(STATE_FILE, sentState);
     }
 
-    if (newSignals.length === 0 && SEND_HEARTBEAT) {
-      const hb = [
-        `✅ <b>SMC 3-Mode Scanner Active</b>`,
-        `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins in <b>${meta.durationSec}s</b>`,
-        `• Normal (Adv OB | Tier B | 0.50 MT | L9 Bias | 4H Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
-        `• Order Flow (FORMULA AAD | 1H | A++): <b>${meta.ofmCount} active</b> (0 new)`,
-        `• Kairi (All Setups | 15m): <b>${meta.kairiCount} active</b> (0 new)`,
-        `🕒 ${escTg(formatIstTime(Date.now()))}`
-      ].join('\n');
-      await sendTelegramMessage(hb);
+    console.log(`[Done] Sent ${sentCount} Telegram notification(s)${sendFailed ? `, failed ${sendFailed}` : ''}.`);
+    if (sendFailed > 0 && sentCount === 0) {
+      throw new Error(`All ${sendFailed} Telegram message(s) failed to send.`);
     }
-
-    await saveState(STATE_FILE, sentState);
-    console.log(`[Done] Sent ${sentCount} Telegram notification(s).`);
   } finally {
     if (browser) await browser.close().catch(() => {});
     server.close();
