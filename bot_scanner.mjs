@@ -36,13 +36,17 @@ function formatIstTime(ms) {
   }) + ' IST';
 }
 
+function cleanCopyNum(v) {
+  return String(v == null ? '' : v).replace(/[$,\s]/g, '');
+}
+
 function formatSignalMessage(s) {
   const dirIcon = s.dir === 'bull' ? '🟢 LONG ▲' : '🔴 SHORT ▼';
   const basePair = `${s.base}_USDT`;
   const tvUrl = `https://www.tradingview.com/chart/?symbol=BINANCE:${encodeURIComponent(s.symbol)}`;
   const bnUrl = `https://www.binance.com/en/trade/${encodeURIComponent(basePair)}`;
   const mtLine = s.mtFmt
-    ? `\n🎯 <b>${s.mode === 'OFM' ? 'POC' : '0.50 MT'}:</b> <code>$${escTg(s.mtFmt)}</code>`
+    ? `\n🎯 <b>${s.mode === 'OFM' ? 'POC' : '0.50 MT'} ($):</b> <code>${escTg(cleanCopyNum(s.mtFmt))}</code>`
     : '';
 
   return [
@@ -50,9 +54,9 @@ function formatSignalMessage(s) {
     `<b>${escTg(s.symbol)}</b> • <b>${escTg(String(s.tf).toUpperCase())}</b> • ${dirIcon} • Rank #${s.rank}`,
     `📌 <b>Setup:</b> ${escTg(s.setup)}`,
     ``,
-    `💰 <b>Entry:</b> <code>$${escTg(s.entryFmt)}</code>${mtLine}`,
-    `🛑 <b>Stop Loss:</b> <code>$${escTg(s.slFmt)}</code>`,
-    `✅ <b>Target TP:</b> <code>$${escTg(s.tpFmt)}</code> (<b>1:${escTg(s.rr)}</b>)`,
+    `💰 <b>Entry ($):</b> <code>${escTg(cleanCopyNum(s.entryFmt))}</code>${mtLine}`,
+    `🛑 <b>Stop Loss ($):</b> <code>${escTg(cleanCopyNum(s.slFmt))}</code>`,
+    `✅ <b>Target TP ($):</b> <code>${escTg(cleanCopyNum(s.tpFmt))}</code> (<b>1:${escTg(s.rr)}</b>)`,
     ``,
     `🏷️ <b>Filters:</b> ${escTg(s.badges.join(' | '))}`,
     `🕒 <b>Timing Gate:</b> ${escTg(s.timingLabel)} • ${escTg(formatIstTime(s.signalTime))}`,
