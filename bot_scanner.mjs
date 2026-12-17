@@ -46,7 +46,7 @@ function formatSignalMessage(s) {
   const tvUrl = `https://www.tradingview.com/chart/?symbol=BINANCE:${encodeURIComponent(s.symbol)}`;
   const bnUrl = `https://www.binance.com/en/trade/${encodeURIComponent(basePair)}`;
   const mtLine = s.mtFmt
-    ? `\n🎯 <b>${s.mode === 'OFM' ? 'POC' : '0.50 MT'} ($):</b> <code>${escTg(cleanCopyNum(s.mtFmt))}</code>`
+    ? `\n🎯 <b>0.50 MT ($):</b> <code>${escTg(cleanCopyNum(s.mtFmt))}</code>`
     : '';
 
   return [
@@ -210,12 +210,14 @@ async function main() {
     }, {
       coinLimit: COIN_LIMIT,
       normalTfs: ['4h'],
-      ofmExecTf: '1h',
-      ofmTargetRr: 1.10,
-      kairiExecTf: '15m',
-      kairiTargetRr: 1.50,
-      maxBarsAgo: 2,
-      concurrency: 5
+      normalCats: ['adv_ob'],
+      normalTier: 'B',
+      normalSubCrit: 'all',
+      normalOfFilter: 'all',
+      normalBiasFilter: 'all',
+      normalTimingFilter: 'all',
+      maxBarsAgo: 1,
+      concurrency: 6
     });
 
     const { meta, signals } = scanResult;
@@ -249,11 +251,9 @@ async function main() {
 
       if (newSignals.length === 0 && SEND_HEARTBEAT) {
         const hb = [
-          `✅ <b>SMC 3-Mode Scanner Active</b>`,
+          `✅ <b>SMC Normal Mode Scanner Active</b>`,
           `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins in <b>${meta.durationSec}s</b>`,
-          `• Normal (Adv OB | Tier B | 0.50 MT | L9 Bias | 4H Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
-          `• Order Flow (FORMULA AAD | 1H | A++): <b>${meta.ofmCount} active</b> (0 new)`,
-          `• Kairi (All Setups | 15m): <b>${meta.kairiCount} active</b> (0 new)`,
+          `• Normal (Adv OB | Tier B 3/6 | All Block Variants | OF: All | Bias: All Signals | 4H Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
           `🕒 ${escTg(formatIstTime(Date.now()))}`
         ].join('\n');
         await sendTelegramMessage(hb);
