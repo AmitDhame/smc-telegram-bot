@@ -210,7 +210,7 @@ async function main() {
     }, {
       coinLimit: COIN_LIMIT,
       normalTfs: ['4h'],
-      normalCats: ['adv_ob'],
+      normalCats: ['adv_ob', 'orderflow', 'mitigation', 'reclaimed'],
       normalTier: 'B',
       normalSubCrit: 'all',
       normalOfFilter: 'all',
@@ -253,7 +253,7 @@ async function main() {
         const hb = [
           `✅ <b>SMC Normal Mode Scanner Active</b>`,
           `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins in <b>${meta.durationSec}s</b>`,
-          `• Normal (Adv OB | Tier B 3/6 | All Block Variants | OF: All | Bias: All Signals | 4H Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
+          `• Normal 4H (Adv OB + Order Flow OF+Δ + Mitigation + Reclaimed OB | Tier B 3/6 | All Variants | Bias: All | Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
           `🕒 ${escTg(formatIstTime(Date.now()))}`
         ].join('\n');
         await sendTelegramMessage(hb);
