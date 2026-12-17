@@ -5,7 +5,9 @@
 window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
   const coinLimit = Math.max(5, Math.min(300, Number(cfg.coinLimit) || 300));
   const normalTfs = Array.isArray(cfg.normalTfs) && cfg.normalTfs.length ? cfg.normalTfs : ['4h'];
-  const normalCats = Array.isArray(cfg.normalCats) && cfg.normalCats.length ? cfg.normalCats : ['adv_ob'];
+  const normalCats = Array.isArray(cfg.normalCats) && cfg.normalCats.length
+    ? cfg.normalCats
+    : ['adv_ob', 'orderflow', 'mitigation', 'reclaimed'];
   const normalTier = cfg.normalTier || 'B';
   const normalSubCrit = cfg.normalSubCrit || 'all';
   const normalOfFilter = cfg.normalOfFilter || 'all';
@@ -18,7 +20,6 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
   const signal = ac.signal;
   const startedAt = Date.now();
 
-  // Sync Normal Mode timing filter
   if (typeof marketTimingState !== 'undefined' && marketTimingState.normal) {
     marketTimingState.normal.filter = normalTimingFilter;
   }
@@ -38,7 +39,8 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
     coinsLoaded: coins.length,
     coinsScanned: 0,
     fetchErrors: 0,
-    normalCount: 0
+    normalCount: 0,
+    byCategory: { adv_ob: 0, orderflow: 0, mitigation: 0, reclaimed: 0 }
   };
 
   const tfLimits = { '15m': 120, '1h': 120, '4h': 100, '1d': 100, '1w': 100 };
@@ -66,8 +68,8 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
 
       // -----------------------------------------------------------------------
       // NORMAL SMC MODE (4H): Exact Backtest Next-Bar Open (t+1) Parity
-      // Adv Order Block | Tier B Only (3/6) | Sub-Criteria: All Block Variants
-      // Order Flow: All Setups | Bias: All Signals (L11 + L9 + Counter)
+      // Categories: Adv OB + Order Flow (OF + Δ) + Mitigation Block + Reclaimed OB
+      // Tier B Only (3/6) | Sub-Criteria: All Block Variants | OF: All Setups | Bias: All Signals
       // -----------------------------------------------------------------------
       for (const tf of normalTfs) {
         const rawCandles = coin.tfCandles[tf];
@@ -97,8 +99,10 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
 
           const mtPrice = (tr.pattern && tr.pattern.zone) ? tr.pattern.zone.mt : tr.entryPrice;
           const catLabel = (typeof CAT_META !== 'undefined' && CAT_META[tr.cat]) ? CAT_META[tr.cat].label : tr.cat;
+          const catShort = (typeof CAT_META !== 'undefined' && CAT_META[tr.cat]) ? CAT_META[tr.cat].short : tr.cat.toUpperCase();
           const uid = `NORMAL|${coin.symbol}|${tf}|${tr.cat}|${tr.dir}|${tr.signalTime}`;
           const barsAgo = (rawCandles.length - 2) - tr.signalIdx;
+          const ofRoleBadge = tr.ofRoleKey === 'eof' ? '🏛️ EOF' : (tr.ofRoleKey === 'dof' ? '🎯 Post-IDM DOF' : null);
 
           signals.push({
             uid,
@@ -123,7 +127,8 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
             grade: tr.grade,
             timingLabel: tr.timingGate ? tr.timingGate.shortLabel : 'All',
             badges: [
-              (typeof CAT_META !== 'undefined' && CAT_META[tr.cat]) ? CAT_META[tr.cat].short : tr.cat.toUpperCase(),
+              catShort,
+              ofRoleBadge,
               `Tier ${tr.tier} (${tr.criteriaCount}/6)`,
               'All Variants',
               tr.criteria && tr.criteria.mt50 ? '═ 0.50 MT ✓' : null,
@@ -138,6 +143,7 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
             signalTime: tr.entryTime || tr.signalTime || Date.now()
           });
           stats.normalCount++;
+          if (stats.byCategory[tr.cat] !== undefined) stats.byCategory[tr.cat]++;
         }
       }
 
