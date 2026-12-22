@@ -18,6 +18,73 @@ const COIN_LIMIT = Math.max(5, Math.min(300, Number(process.env.COIN_LIMIT || 30
 const STATE_FILE = path.resolve(process.env.STATE_FILE || path.join(__dirname, 'sent_signals.json'));
 const PRUNE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * 4 Active Winning Combos (Timeframe-Wise #1 Winners — Next Bar Open t+1)
+ * All previous old signal criteria have been removed.
+ */
+const WINNING_COMBOS = [
+  {
+    id: '1H_RECLAIMED_A',
+    label: '1H Winner • Reclaimed OB • Tier A',
+    tfs: ['1h'],
+    cat: 'reclaimed',
+    tier: 'A',
+    subCrit: 'all',
+    subCritLabel: 'All Sub-Crit',
+    ofFilter: 'all',
+    biasFilter: 'aligned',
+    biasLabel: 'L9 Aligned',
+    timingFilter: 'go',
+    timingLabel: 'GO Only (≥60)',
+    stats: '51.6% WR • +9.4R • PF 1.63'
+  },
+  {
+    id: '4H_ADV_OB_B',
+    label: '4H Winner • Adv Order Block • Tier B',
+    tfs: ['4h'],
+    cat: 'adv_ob',
+    tier: 'B',
+    subCrit: 'mt_fvg',
+    subCritLabel: '0.50 MT + FVG',
+    ofFilter: 'all',
+    biasFilter: 'all',
+    biasLabel: 'All Bias',
+    timingFilter: 'all',
+    timingLabel: 'All Times',
+    stats: '67.1% WR • +68.6R • PF 3.86'
+  },
+  {
+    id: '1D_BREAKER_S',
+    label: '1D Winner • Breaker Block • Tier S',
+    tfs: ['1d'],
+    cat: 'breaker',
+    tier: 'S',
+    subCrit: 'l4Refined',
+    subCritLabel: 'L4 Refined',
+    ofFilter: 'all',
+    biasFilter: 'all',
+    biasLabel: 'All Bias',
+    timingFilter: 'go',
+    timingLabel: 'GO Only (≥60)',
+    stats: '50.8% WR • +72.9R • PF 2.14'
+  },
+  {
+    id: 'ALL_RECLAIMED_B',
+    label: 'ALL Winner • Reclaimed OB • Tier B',
+    tfs: ['1h', '4h', '1d'],
+    cat: 'reclaimed',
+    tier: 'B',
+    subCrit: 'fvgOverlap',
+    subCritLabel: 'FVG/BPR/VI',
+    ofFilter: 'all',
+    biasFilter: 'all',
+    biasLabel: 'All Bias',
+    timingFilter: 'go',
+    timingLabel: 'GO Only (≥60)',
+    stats: '60.0% WR • +35.4R • PF 3.22'
+  }
+];
+
 function escTg(v) {
   return String(v == null ? '' : v)
     .replace(/&/g, '&amp;')
@@ -48,11 +115,15 @@ function formatSignalMessage(s) {
   const mtLine = s.mtFmt
     ? `\n🎯 <b>0.50 MT ($):</b> <code>${escTg(cleanCopyNum(s.mtFmt))}</code>`
     : '';
+  const statsLine = s.comboStats
+    ? `📈 <b>Backtest Edge:</b> ${escTg(s.comboStats)}`
+    : '';
 
   return [
     `${escTg(s.modeLabel)}`,
     `<b>${escTg(s.symbol)}</b> • <b>${escTg(String(s.tf).toUpperCase())}</b> • ${dirIcon} • Rank #${s.rank}`,
     `📌 <b>Setup:</b> ${escTg(s.setup)}`,
+    statsLine,
     ``,
     `💰 <b>Entry ($):</b> <code>${escTg(cleanCopyNum(s.entryFmt))}</code>${mtLine}`,
     `🛑 <b>Stop Loss ($):</b> <code>${escTg(cleanCopyNum(s.slFmt))}</code>`,
@@ -209,13 +280,7 @@ async function main() {
       return await window.__runSmcTelegramScan(cfg);
     }, {
       coinLimit: COIN_LIMIT,
-      normalTfs: ['4h'],
-      normalCats: ['adv_ob', 'orderflow', 'mitigation', 'reclaimed'],
-      normalTier: 'B',
-      normalSubCrit: 'all',
-      normalOfFilter: 'all',
-      normalBiasFilter: 'all',
-      normalTimingFilter: 'all',
+      combos: WINNING_COMBOS,
       maxBarsAgo: 1,
       concurrency: 6
     });
@@ -250,10 +315,15 @@ async function main() {
       }
 
       if (newSignals.length === 0 && SEND_HEARTBEAT) {
+        const comboLines = WINNING_COMBOS.map(c => {
+          const cnt = (meta.byCombo && meta.byCombo[c.id]) || 0;
+          return `• ${escTg(c.label)} (${escTg(c.subCritLabel)} | ${escTg(c.biasLabel)} | ${escTg(c.timingLabel)}): <b>${cnt} active</b>`;
+        });
         const hb = [
-          `✅ <b>SMC Normal Mode Scanner Active</b>`,
-          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins in <b>${meta.durationSec}s</b>`,
-          `• Normal 4H (Adv OB + Order Flow OF+Δ + Mitigation + Reclaimed OB | Tier B 3/6 | All Variants | Bias: All | Backtest t+1): <b>${meta.normalCount} active</b> (0 new)`,
+          `✅ <b>SMC Normal Mode Scanner Active (4 Winning Combos)</b>`,
+          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins (1H, 4H, 1D) in <b>${meta.durationSec}s</b>`,
+          ...comboLines,
+          `Total: <b>${meta.normalCount} active</b> (0 new)`,
           `🕒 ${escTg(formatIstTime(Date.now()))}`
         ].join('\n');
         await sendTelegramMessage(hb);
