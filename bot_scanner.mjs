@@ -19,14 +19,12 @@ const STATE_FILE = path.resolve(process.env.STATE_FILE || path.join(__dirname, '
 const PRUNE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * 4 Clean Core Strategies (4H, 15M & 1H — Zero Duplicates • Next Bar Open t+1)
- * 1H_RECLAIMED_A and 1H signals removed after 6-month net P&L audit (after ₹10 fee+slippage/trade).
+ * 2 Clean Core Strategies (4H & 15M — Zero Duplicates • Next Bar Open t+1)
+ * 1H_REC_A_DISP_GO and 4H_MIT_B_FVG_NR removed after 90-day Top-300 net P&L audit (after ₹10 fee+slippage/trade).
  */
 const WINNING_COMBOS = [
-  { id: '4H_ADV_OB_B_MT50', label: '4H • Adv Order Block • Tier B (0.50 MT Hold)', tfs: ['4h'], cat: 'adv_ob', tier: 'B', subCrit: 'mt50', subCritLabel: '0.50 MT Hold', ofFilter: 'all', biasFilter: 'all', biasLabel: 'All Bias', timingFilter: 'all', timingLabel: 'All Times', stats: '75.9% WR • +₹5,160 Net • PF 4.61' },
-  { id: '15M_OF_B_ALL', label: '15M • Order Flow • Tier B (L9 Aligned)', tfs: ['15m'], cat: 'orderflow', tier: 'B', subCrit: 'all', subCritLabel: 'All Sub-Crit', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'all', timingLabel: 'All Times', stats: '71.4% WR • +₹2,464 Net • PF 3.80' },
-  { id: '1H_REC_A_DISP_GO', label: '1H • Reclaimed OB • Tier A (Wick/3C GO)', tfs: ['1h'], cat: 'reclaimed', tier: 'A', subCrit: 'displacement', subCritLabel: 'Wick/3C/Disp', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'go', timingLabel: 'GO Only (≥60)', stats: '50.0% WR • +₹1,287 Net • PF 2.67' },
-  { id: '4H_MIT_B_FVG_NR', label: '4H • Mitigation Block • Tier B (FVG NR)', tfs: ['4h'], cat: 'mitigation', tier: 'B', subCrit: 'fvgOverlap', subCritLabel: 'FVG/BPR/VI', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'no_red', timingLabel: 'No Red (<45)', stats: '30.0% WR • +₹1,072 Net • PF 2.39' }
+  { id: '4H_ADV_OB_B_MT50', label: '4H • Adv Order Block • Tier B (0.50 MT Hold)', tfs: ['4h'], cat: 'adv_ob', tier: 'B', subCrit: 'mt50', subCritLabel: '0.50 MT Hold', ofFilter: 'all', biasFilter: 'all', biasLabel: 'All Bias', timingFilter: 'all', timingLabel: 'All Times', stats: '55.0% WR • +₹12,272 Net • PF 2.00' },
+  { id: '15M_OF_B_ALL', label: '15M • Order Flow • Tier B (L9 Aligned)', tfs: ['15m'], cat: 'orderflow', tier: 'B', subCrit: 'all', subCritLabel: 'All Sub-Crit', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'all', timingLabel: 'All Times', stats: '43.4% WR • +₹3,091 Net • PF 1.06' }
 ];
 
 function escTg(v) {
@@ -264,8 +262,8 @@ async function main() {
           return `• ${escTg(c.label)} (${escTg(c.subCritLabel)} | ${escTg(c.biasLabel)} | ${escTg(c.timingLabel)}): <b>${cnt} active</b>`;
         });
         const hb = [
-          `✅ <b>SMC Normal Mode Scanner Active (4 Clean Core Strategies • 4H, 15M & 1H)</b>`,
-          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins (15M, 1H, 4H) in <b>${meta.durationSec}s</b>`,
+          `✅ <b>SMC Normal Mode Scanner Active (2 Clean Core Strategies • 4H & 15M)</b>`,
+          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins (15M, 4H) in <b>${meta.durationSec}s</b>`,
           ...comboLines,
           `Total: <b>${meta.normalCount} active</b> (0 new)`,
           `🕒 ${escTg(formatIstTime(Date.now()))}`
