@@ -1,13 +1,12 @@
-## Active Alert Criteria (Normal SMC Mode — 4 Winning Combos Only)
+## Active Alert Criteria (Normal SMC Mode — 3 Winning Combos • 4H & 1D Only)
 - **Coins:** Top 300 Binance USDT Coins
-- **Timeframes:** `1H`, `4H`, `1D`
+- **Timeframes:** `4H`, `1D` (**`1H` removed** after 6-month net P&L audit with ₹10 fee/slippage per ₹100 risk)
 - **Entry Mode:** `Next Bar Open (t+1)` — Zero Repaint Backtest Parity (`OPEN` signals only)
 - **Order Flow Filter:** `All OF`
 
-### Exact 4 Active Settings (Old settings removed)
-| TF | Pattern | Tier | Sub-Criteria | Bias | Timing | Backtest Edge (300×300) |
+### Exact 3 Active Settings (`1H_RECLAIMED_A` & `1H` removed)
+| TF | Pattern | Tier | Sub-Criteria | Bias | Timing | 6-Mo Net Edge (₹100 risk, -₹10 fee) |
 |---|---|---|---|---|---|---|
-| **1H** | `Reclaimed OB` (`reclaimed`) | **A** | `All Sub-Crit` (`all`) | `L9 Aligned` (`aligned`) | `GO Only (≥60)` (`go`) | 51.6% WR • +9.4R • PF 1.63 |
-| **4H** | `Adv Order Block` (`adv_ob`) | **B** | `0.50 MT + FVG` (`mt_fvg`) | `All Bias` (`all`) | `All Times` (`all`) | 67.1% WR • +68.6R • PF 3.86 |
-| **1D** | `Breaker Block` (`breaker`) | **S** | `L4 Refined` (`l4Refined`) | `All Bias` (`all`) | `GO Only (≥60)` (`go`) | 50.8% WR • +72.9R • PF 2.14 |
-| **ALL** (`1H/4H/1D`) | `Reclaimed OB` (`reclaimed`) | **B** | `FVG/BPR/VI` (`fvgOverlap`) | `All Bias` (`all`) | `GO Only (≥60)` (`go`) | 60.0% WR • +35.4R • PF 3.22 |
+| **4H** | `Adv Order Block` (`adv_ob`) | **B** | `0.50 MT + FVG` (`mt_fvg`) | `All Bias` (`all`) | `All Times` (`all`) | 232 tr • 49.6% WR • **+₹7,913** • PF 1.61 |
+| **1D** | `Breaker Block` (`breaker`) | **S** | `L4 Refined` (`l4Refined`) | `All Bias` (`all`) | `GO Only (≥60)` (`go`) | 378 tr • 50.0% WR • **+₹12,789** • PF 1.62 |
+| **4H+1D** | `Reclaimed OB` (`reclaimed`) | **B** | `FVG/BPR/VI` (`fvgOverlap`) | `All Bias` (`all`) | `GO Only (≥60)` (`go`) | 108 tr • 32.4% WR • **+₹4,353** • PF 1.56 |

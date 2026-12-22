@@ -2,28 +2,12 @@
  * Browser-side 300-coin Normal SMC Mode scanner executed inside smc_orderflow.html.
  * Uses the exact same detectors, scoring, and causal backtest engine (Next Bar Open t+1) as the web app.
  *
- * ACTIVE SIGNAL COMBOS ONLY (4 Timeframe-Wise #1 Winners — old settings removed):
- *   1. 1H  | Reclaimed OB    | Tier A | All Sub-Crit  | L9 Aligned | GO Only (≥60) | 51.6% WR • +9.4R  • PF 1.63
- *   2. 4H  | Adv Order Block | Tier B | 0.50 MT + FVG | All Bias   | All Times     | 67.1% WR • +68.6R • PF 3.86
- *   3. 1D  | Breaker Block   | Tier S | L4 Refined    | All Bias   | GO Only (≥60) | 50.8% WR • +72.9R • PF 2.14
- *   4. ALL | Reclaimed OB    | Tier B | FVG/BPR/VI    | All Bias   | GO Only (≥60) | 60.0% WR • +35.4R • PF 3.22
+ * ACTIVE SIGNAL COMBOS ONLY (3 Winners — 4H & 1D Only; 1H_RECLAIMED_A & 1H removed after 6-mo net audit):
+ *   1. 4H    | Adv Order Block | Tier B | 0.50 MT + FVG | All Bias | All Times     | 6m Net: +₹7,913  • PF 1.61
+ *   2. 1D    | Breaker Block   | Tier S | L4 Refined    | All Bias | GO Only (≥60) | 6m Net: +₹12,789 • PF 1.62
+ *   3. 4H+1D | Reclaimed OB    | Tier B | FVG/BPR/VI    | All Bias | GO Only (≥60) | 6m Net: +₹4,353  • PF 1.56
  */
 const DEFAULT_WINNING_COMBOS = [
-  {
-    id: '1H_RECLAIMED_A',
-    label: '1H Winner • Reclaimed OB • Tier A',
-    tfs: ['1h'],
-    cat: 'reclaimed',
-    tier: 'A',
-    subCrit: 'all',
-    subCritLabel: 'All Sub-Crit',
-    ofFilter: 'all',
-    biasFilter: 'aligned',
-    biasLabel: 'L9 Aligned',
-    timingFilter: 'go',
-    timingLabel: 'GO Only (≥60)',
-    stats: '51.6% WR • +9.4R • PF 1.63'
-  },
   {
     id: '4H_ADV_OB_B',
     label: '4H Winner • Adv Order Block • Tier B',
@@ -37,7 +21,7 @@ const DEFAULT_WINNING_COMBOS = [
     biasLabel: 'All Bias',
     timingFilter: 'all',
     timingLabel: 'All Times',
-    stats: '67.1% WR • +68.6R • PF 3.86'
+    stats: '6m Net +₹7,913 • PF 1.61'
   },
   {
     id: '1D_BREAKER_S',
@@ -52,12 +36,12 @@ const DEFAULT_WINNING_COMBOS = [
     biasLabel: 'All Bias',
     timingFilter: 'go',
     timingLabel: 'GO Only (≥60)',
-    stats: '50.8% WR • +72.9R • PF 2.14'
+    stats: '6m Net +₹12,789 • PF 1.62'
   },
   {
     id: 'ALL_RECLAIMED_B',
-    label: 'ALL Winner • Reclaimed OB • Tier B',
-    tfs: ['1h', '4h', '1d'],
+    label: '4H+1D Winner • Reclaimed OB • Tier B',
+    tfs: ['4h', '1d'],
     cat: 'reclaimed',
     tier: 'B',
     subCrit: 'fvgOverlap',
@@ -67,7 +51,7 @@ const DEFAULT_WINNING_COMBOS = [
     biasLabel: 'All Bias',
     timingFilter: 'go',
     timingLabel: 'GO Only (≥60)',
-    stats: '60.0% WR • +35.4R • PF 3.22'
+    stats: '6m Net +₹4,353 • PF 1.56'
   }
 ];
 
@@ -107,7 +91,7 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
 
   const coins = await loadTopCoins(coinLimit, signal);
 
-  // Preload BTCUSDT timing anchors for all active timeframes (1H, 4H, 1D)
+  // Preload BTCUSDT timing anchors for all active timeframes (4H, 1D)
   const btcPacks = {};
   const anchorTfs = new Set(scanTfs.map(tf => getTimingBtcAnchorTf('normal', tf)));
   for (const bTf of anchorTfs) {
@@ -156,7 +140,7 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
         }
       }));
 
-      // Run strict causal Next Bar Open (t+1) backtest once per TF, then match against the 4 winning combos
+      // Run strict causal Next Bar Open (t+1) backtest once per TF, then match against the 3 winning combos (4H & 1D)
       for (const tf of scanTfs) {
         const tfCombos = combos.filter(c => Array.isArray(c.tfs) && c.tfs.includes(tf));
         if (!tfCombos.length) continue;

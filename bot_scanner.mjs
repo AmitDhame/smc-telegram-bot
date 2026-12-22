@@ -19,25 +19,10 @@ const STATE_FILE = path.resolve(process.env.STATE_FILE || path.join(__dirname, '
 const PRUNE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * 4 Active Winning Combos (Timeframe-Wise #1 Winners — Next Bar Open t+1)
- * All previous old signal criteria have been removed.
+ * 3 Active Winning Combos (4H & 1D Only — Next Bar Open t+1)
+ * 1H_RECLAIMED_A and 1H signals removed after 6-month net P&L audit (after ₹10 fee+slippage/trade).
  */
 const WINNING_COMBOS = [
-  {
-    id: '1H_RECLAIMED_A',
-    label: '1H Winner • Reclaimed OB • Tier A',
-    tfs: ['1h'],
-    cat: 'reclaimed',
-    tier: 'A',
-    subCrit: 'all',
-    subCritLabel: 'All Sub-Crit',
-    ofFilter: 'all',
-    biasFilter: 'aligned',
-    biasLabel: 'L9 Aligned',
-    timingFilter: 'go',
-    timingLabel: 'GO Only (≥60)',
-    stats: '51.6% WR • +9.4R • PF 1.63'
-  },
   {
     id: '4H_ADV_OB_B',
     label: '4H Winner • Adv Order Block • Tier B',
@@ -51,7 +36,7 @@ const WINNING_COMBOS = [
     biasLabel: 'All Bias',
     timingFilter: 'all',
     timingLabel: 'All Times',
-    stats: '67.1% WR • +68.6R • PF 3.86'
+    stats: '6m Net +₹7,913 • PF 1.61'
   },
   {
     id: '1D_BREAKER_S',
@@ -66,12 +51,12 @@ const WINNING_COMBOS = [
     biasLabel: 'All Bias',
     timingFilter: 'go',
     timingLabel: 'GO Only (≥60)',
-    stats: '50.8% WR • +72.9R • PF 2.14'
+    stats: '6m Net +₹12,789 • PF 1.62'
   },
   {
     id: 'ALL_RECLAIMED_B',
-    label: 'ALL Winner • Reclaimed OB • Tier B',
-    tfs: ['1h', '4h', '1d'],
+    label: '4H+1D Winner • Reclaimed OB • Tier B',
+    tfs: ['4h', '1d'],
     cat: 'reclaimed',
     tier: 'B',
     subCrit: 'fvgOverlap',
@@ -81,7 +66,7 @@ const WINNING_COMBOS = [
     biasLabel: 'All Bias',
     timingFilter: 'go',
     timingLabel: 'GO Only (≥60)',
-    stats: '60.0% WR • +35.4R • PF 3.22'
+    stats: '6m Net +₹4,353 • PF 1.56'
   }
 ];
 
@@ -320,8 +305,8 @@ async function main() {
           return `• ${escTg(c.label)} (${escTg(c.subCritLabel)} | ${escTg(c.biasLabel)} | ${escTg(c.timingLabel)}): <b>${cnt} active</b>`;
         });
         const hb = [
-          `✅ <b>SMC Normal Mode Scanner Active (4 Winning Combos)</b>`,
-          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins (1H, 4H, 1D) in <b>${meta.durationSec}s</b>`,
+          `✅ <b>SMC Normal Mode Scanner Active (3 Winning Combos • 4H & 1D)</b>`,
+          `📊 Scanned: <b>${meta.coinsScanned}/${meta.coinsLoaded}</b> Top USDT Coins (4H, 1D) in <b>${meta.durationSec}s</b>`,
           ...comboLines,
           `Total: <b>${meta.normalCount} active</b> (0 new)`,
           `🕒 ${escTg(formatIstTime(Date.now()))}`
