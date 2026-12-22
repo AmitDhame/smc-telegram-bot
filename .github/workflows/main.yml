@@ -2,7 +2,7 @@ name: SMC Normal Mode Telegram Signal Alerts
 
 on:
   schedule:
-    # Run every 15 minutes (1 min after each 15M/1H/4H candle close)
+    # Safety backup trigger in case the 15-min self-chain ever stops
     - cron: '1,16,31,46 * * * *'
   workflow_dispatch:
     inputs:
@@ -16,8 +16,14 @@ on:
         required: false
         default: false
         type: boolean
+      auto_chain:
+        description: 'Auto-trigger next scan every ~15 mins inside GitHub (no cron-job.org needed)'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
+  actions: write
   contents: read
 
 concurrency:
@@ -27,7 +33,7 @@ concurrency:
 jobs:
   scan-and-notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -75,3 +81,41 @@ jobs:
         with:
           path: sent_signals.json
           key: ${{ steps.sig-cache.outputs.cache-primary-key || format('sent-signals-{0}-{1}', github.run_id, github.run_attempt) }}
+
+      - name: Wait ~14 minutes before next 15-min cycle
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || format('{0}', inputs.auto_chain) == 'true') && format('{0}', inputs.dry_run) != 'true' }}
+        run: sleep 840
+
+      - name: Trigger next 15-min run (pure GitHub, no cron-job.org needed)
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || format('{0}', inputs.auto_chain) == 'true') && format('{0}', inputs.dry_run) != 'true' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const workflows = await github.rest.actions.listRepoWorkflows({ owner, repo });
+            const thisWf = workflows.data.workflows.find(w => w.name === context.workflow) || { path: '.github/workflows/main.yml' };
+            const wfFile = thisWf.path.split('/').pop();
+            const [queued, running] = await Promise.all([
+              github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: wfFile, status: 'queued', per_page: 5 }),
+              github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: wfFile, status: 'in_progress', per_page: 5 })
+            ]);
+            const others = [
+              ...queued.data.workflow_runs,
+              ...running.data.workflow_runs
+            ].filter(r => r.id !== context.runId);
+            if (others.length === 0) {
+              await github.rest.actions.createWorkflowDispatch({
+                owner,
+                repo,
+                workflow_id: wfFile,
+                ref: context.ref.replace('refs/heads/', '') || 'main',
+                inputs: {
+                  send_heartbeat: 'false',
+                  dry_run: 'false',
+                  auto_chain: 'true'
+                }
+              });
+              console.log('Triggered next 15-min run via', wfFile);
+            } else {
+              console.log('Another run already queued/active; skipping duplicate dispatch.');
+            }
