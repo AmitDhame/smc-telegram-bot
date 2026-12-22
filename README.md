@@ -1,12 +1,33 @@
-## Active Alert Criteria (Normal SMC Mode — 3 Winning Combos • 4H & 1D Only)
+## Active Alert Criteria (Normal SMC Mode — 25 Ranked Combos #1–#25)
 - **Coins:** Top 300 Binance USDT Coins
-- **Timeframes:** `4H`, `1D` (**`1H` removed** after 6-month net P&L audit with ₹10 fee/slippage per ₹100 risk)
+- **Timeframes:** `15M`, `1H`, `4H`
 - **Entry Mode:** `Next Bar Open (t+1)` — Zero Repaint Backtest Parity (`OPEN` signals only)
 - **Order Flow Filter:** `All OF`
 
-### Exact 3 Active Settings (`1H_RECLAIMED_A` & `1H` removed)
-| TF | Pattern | Tier | Sub-Criteria | Bias | Timing | 6-Mo Net Edge (₹100 risk, -₹10 fee) |
-|---|---|---|---|---|---|---|
-| **4H** | `Adv Order Block` (`adv_ob`) | **B** | `0.50 MT + FVG` (`mt_fvg`) | `All Bias` (`all`) | `All Times` (`all`) | 232 tr • 49.6% WR • **+₹7,913** • PF 1.61 |
-| **1D** | `Breaker Block` (`breaker`) | **S** | `L4 Refined` (`l4Refined`) | `All Bias` (`all`) | `GO Only (≥60)` (`go`) | 378 tr • 50.0% WR • **+₹12,789** • PF 1.62 |
-| **4H+1D** | `Reclaimed OB` (`reclaimed`) | **B** | `FVG/BPR/VI` (`fvgOverlap`) | `All Bias` (`all`) | `GO Only (≥60)` (`go`) | 108 tr • 32.4% WR • **+₹4,353** • PF 1.56 |
+| # | TF | Pattern | Tier | Sub-Criteria | Bias | Timing |
+| :-: | :-: | :--- | :-: | :--- | :--- | :--- |
+| 1 | `4H` | Mitigation Block | B | `FVG/BPR/VI` | L9 Aligned | No Red (<45) |
+| 2 | `4H` | Adv Order Block | B | `0.50 MT + FVG` | All Bias | All Times |
+| 3 | `15M` | Order Flow | B | `FVG/BPR/VI` | L9 Aligned | GO Only (≥60) |
+| 4 | `15M` | Order Flow | B | `Liq/IDM Fuel` | L9 Aligned | GO Only (≥60) |
+| 5 | `4H` | Adv Order Block | B | `Wick/3C/Disp` | L9 Aligned | No Red (<45) |
+| 6 | `4H` | Adv Order Block | B | `0.50 MT + FVG` | All Bias | No Red (<45) |
+| 7 | `4H` | Adv Order Block | B | `FVG/BPR/VI` | L9 Aligned | No Red (<45) |
+| 8 | `4H` | Adv Order Block | B | `0.50 MT + FVG` | L9 Aligned | All Times |
+| 9 | `15M` | Order Flow | B | `Wick/3C/Disp` | L9 Aligned | GO Only (≥60) |
+| 10 | `4H` | Adv Order Block | B | `0.50 MT + FVG` | All Bias | GO Only (≥60) |
+| 11 | `15M` | Order Flow | B | `All Sub-Crit` | L9 Aligned | GO Only (≥60) |
+| 12 | `15M` | Order Flow | B | `FVG/BPR/VI` | L9 Aligned | All Times |
+| 13 | `4H` | Adv Order Block | B | `Wick/3C/Disp` | All Bias | No Red (<45) |
+| 14 | `4H` | Adv Order Block | B | `Liq/IDM Fuel` | L9 Aligned | No Red (<45) |
+| 15 | `4H` | Adv Order Block | B | `OF Confirmed` | L9 Aligned | No Red (<45) |
+| 16 | `4H` | Adv Order Block | B | `0.50 MT + FVG` | L9 Aligned | No Red (<45) |
+| 17 | `4H` | Adv Order Block | B | `0.50 MT + FVG` | L9 Aligned | GO Only (≥60) |
+| 18 | `4H` | Adv Order Block | B | `FVG/BPR/VI` | All Bias | No Red (<45) |
+| 19 | `15M` | Order Flow | B | `Wick/3C/Disp` | L9 Aligned | All Times |
+| 20 | `15M` | Order Flow | B | `Liq/IDM Fuel` | L9 Aligned | All Times |
+| 21 | `4H` | Adv Order Block | B | `0.50 MT Hold` | All Bias | All Times |
+| 22 | `4H` | Adv Order Block | B | `Liq/IDM Fuel` | All Bias | No Red (<45) |
+| 23 | `4H` | Adv Order Block | B | `0.50 MT Hold` | L9 Aligned | All Times |
+| 24 | `1H` | Reclaimed OB | A | `Wick/3C/Disp` | L9 Aligned | GO Only (≥60) |
+| 25 | `4H` | Adv Order Block | B | `All Sub-Crit` | L9 Aligned | No Red (<45) |
