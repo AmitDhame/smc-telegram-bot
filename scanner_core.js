@@ -2,16 +2,13 @@
  * Browser-side 300-coin Normal SMC Mode scanner executed inside smc_orderflow.html.
  * Uses the exact same detectors, scoring, and causal backtest engine (Next Bar Open t+1) as the web app.
  *
- * ACTIVE SIGNAL COMBOS ONLY (4 Clean Unique Core Strategies — 4H, 15M & 1H):
- *   1. 4H    | Adv Order Block | Tier B | 0.50 MT + FVG | All Bias | All Times     | 6m Net: +₹7,913  • PF 1.61
- *   2. 1D    | Breaker Block   | Tier S | L4 Refined    | All Bias | GO Only (≥60) | 6m Net: +₹12,789 • PF 1.62
- *   3. 4H+1D | Reclaimed OB    | Tier B | FVG/BPR/VI    | All Bias | GO Only (≥60) | 6m Net: +₹4,353  • PF 1.56
+ * ACTIVE SIGNAL COMBOS ONLY (2 Clean Unique Core Strategies — 4H & 15M):
+ *   1. 4H  | Adv Order Block | Tier B | 0.50 MT Hold | All Bias   | All Times | 90d Net: +₹12,272 • PF 2.00
+ *   2. 15M | Order Flow      | Tier B | All Sub-Crit | L9 Aligned | All Times | 20d Net: +₹3,091  • PF 1.06
  */
 const DEFAULT_WINNING_COMBOS = [
-  { id: '4H_ADV_OB_B_MT50', label: '4H • Adv Order Block • Tier B (0.50 MT Hold)', tfs: ['4h'], cat: 'adv_ob', tier: 'B', subCrit: 'mt50', subCritLabel: '0.50 MT Hold', ofFilter: 'all', biasFilter: 'all', biasLabel: 'All Bias', timingFilter: 'all', timingLabel: 'All Times', stats: '75.9% WR • +₹5,160 Net • PF 4.61' },
-  { id: '15M_OF_B_ALL', label: '15M • Order Flow • Tier B (L9 Aligned)', tfs: ['15m'], cat: 'orderflow', tier: 'B', subCrit: 'all', subCritLabel: 'All Sub-Crit', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'all', timingLabel: 'All Times', stats: '71.4% WR • +₹2,464 Net • PF 3.80' },
-  { id: '1H_REC_A_DISP_GO', label: '1H • Reclaimed OB • Tier A (Wick/3C GO)', tfs: ['1h'], cat: 'reclaimed', tier: 'A', subCrit: 'displacement', subCritLabel: 'Wick/3C/Disp', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'go', timingLabel: 'GO Only (≥60)', stats: '50.0% WR • +₹1,287 Net • PF 2.67' },
-  { id: '4H_MIT_B_FVG_NR', label: '4H • Mitigation Block • Tier B (FVG NR)', tfs: ['4h'], cat: 'mitigation', tier: 'B', subCrit: 'fvgOverlap', subCritLabel: 'FVG/BPR/VI', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'no_red', timingLabel: 'No Red (<45)', stats: '30.0% WR • +₹1,072 Net • PF 2.39' }
+  { id: '4H_ADV_OB_B_MT50', label: '4H • Adv Order Block • Tier B (0.50 MT Hold)', tfs: ['4h'], cat: 'adv_ob', tier: 'B', subCrit: 'mt50', subCritLabel: '0.50 MT Hold', ofFilter: 'all', biasFilter: 'all', biasLabel: 'All Bias', timingFilter: 'all', timingLabel: 'All Times', stats: '55.0% WR • +₹12,272 Net • PF 2.00' },
+  { id: '15M_OF_B_ALL', label: '15M • Order Flow • Tier B (L9 Aligned)', tfs: ['15m'], cat: 'orderflow', tier: 'B', subCrit: 'all', subCritLabel: 'All Sub-Crit', ofFilter: 'all', biasFilter: 'aligned', biasLabel: 'L9 Aligned', timingFilter: 'all', timingLabel: 'All Times', stats: '43.4% WR • +₹3,091 Net • PF 1.06' }
 ];
 
 function matchesComboBias(tr, biasFilter) {
@@ -50,7 +47,7 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
 
   const coins = await loadTopCoins(coinLimit, signal);
 
-  // Preload BTCUSDT timing anchors for all active timeframes (15M, 1H, 4H)
+  // Preload BTCUSDT timing anchors for all active timeframes (15M, 4H)
   const btcPacks = {};
   const anchorTfs = new Set(scanTfs.map(tf => getTimingBtcAnchorTf('normal', tf)));
   for (const bTf of anchorTfs) {
@@ -99,7 +96,7 @@ window.__runSmcTelegramScan = async function runSmcTelegramScan(cfg = {}) {
         }
       }));
 
-      // Run strict causal Next Bar Open (t+1) backtest once per TF, then match against the 4 clean core strategies (4H, 15M, 1H)
+      // Run strict causal Next Bar Open (t+1) backtest once per TF, then match against the 2 clean core strategies (4H, 15M)
       for (const tf of scanTfs) {
         const tfCombos = combos.filter(c => Array.isArray(c.tfs) && c.tfs.includes(tf));
         if (!tfCombos.length) continue;
