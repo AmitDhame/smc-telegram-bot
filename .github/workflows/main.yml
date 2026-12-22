@@ -2,8 +2,8 @@ name: SMC Normal Mode Telegram Signal Alerts
 
 on:
   schedule:
-    # Run once every 1 hour (minute 3 past each hour UTC = right after 4H/1D candle closes)
-    - cron: '3 * * * *'
+    # Run every 15 minutes (1 min after each 15M/1H/4H candle close)
+    - cron: '1,16,31,46 * * * *'
   workflow_dispatch:
     inputs:
       send_heartbeat:
@@ -60,7 +60,7 @@ jobs:
           restore-keys: |
             sent-signals-
 
-      - name: Run 300-Coin Normal SMC Scanner & Send Telegram Alerts (4H + 1D)
+      - name: Run 300-Coin Normal SMC Scanner & Send Telegram Alerts (15M + 1H + 4H)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
